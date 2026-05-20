@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu Diário de Peso</title>
+    <!-- Chart.js para o Gráfico -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-light: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        h1 { margin: 0; color: var(--primary); font-size: 2rem; }
+        h2 { font-size: 1.25rem; margin-top: 0; border-bottom: 2px solid var(--border); padding-bottom: 8px; color: var(--primary); }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        @media (min-width: 768px) {
+            .grid-layout { grid-template-columns: 1fr 2fr; }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            border: 1px solid var(--border);
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--text);
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        button {
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover { background-color: var(--primary-hover); }
+        button.secondary { background-color: #64748b; margin-top: 10px;}
+        button.secondary:hover { background-color: #475569; }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: var(--bg);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .stat-box .label { font-size: 0.75rem; font-weight: 600; color: var(--text-light); text-transform: uppercase; }
+        .stat-box .value { font-size: 1.25rem; font-weight: 700; color: var(--text); margin-top: 5px; }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        .tips-list {
+            padding-left: 20px;
+            margin: 0;
+        }
+
+        .tips-list li {
+            margin-bottom: 10px;
+            line-height: 1.5;
+        }
+
+        .history-table-container {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 15px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        th, td { padding: 10px; border-bottom: 1px solid var(--border); }
+        th { background: var(--bg); font-weight: 600; }
+        
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            padding: 0;
+            font-size: 0.9rem;
+            font-weight: normal;
+            width: auto;
+        }
+        .delete-btn:hover { color: #b91c1c; text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Meu Diário de Peso</h1>
+    </header>
+
+    <div class="grid-layout">
+        <!-- LADO ESQUERDO: CONFIGURAÇÃO E ENTRADA -->
+        <div class="flex-col" style="display: flex; flex-direction: column; gap: 20px;">
+            <!-- Perfil Fixo / Configurações básicas -->
+            <div class="card">
+                <h2>Dados Pessoais</h2>
+                <div class="row">
+                    <div class="form-group">
+                        <label for="altura">Altura (cm)</label>
+                        <input type="number" id="altura" placeholder="Ex: 175" value="170">
+                    </div>
+                    <div class="form-group">
+                        <label for="idade">Idade (Anos)</label>
+                        <input type="number" id="idade" placeholder="Ex: 30" value="30">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <label for="sexo">Biotipo/Sexo</label>
+                        <select id="sexo">
+                            <option value="M">Masculino</option>
+                            <option value="F">Feminino</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="pesoDesejado">Peso Alvo (kg)</label>
+                        <input type="number" id="pesoDesejado" step="0.1" placeholder="Ex: 70" value="70">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nova Pesagem -->
+            <div class="card">
+                <h2>Nova Pesagem</h2>
+                <div class="form-group">
+                    <label for="novoPeso">Peso Atual (kg)</label>
+                    <input type="number" id="novoPeso" step="0.1" placeholder="00.0" required>
+                </div>
+                <div class="form-group">
+                    <label for="dataPesagem">Data</label>
+                    <input type="date" id="dataPesagem">
+                </div>
+                <button onclick="adicionarPesagem()">Salvar Registro</button>
+            </div>
+        </div>
+
+        <!-- LADO DIREITO: DASHBOARD, GRÁFICO E DICAS -->
+        <div class="flex-col" style="display: flex; flex-direction: column; gap: 20px;">
+            <!-- Indicadores Principais -->
+            <div class="card">
+                <h2>Status Atual</h2>
+                <div class="dashboard">
+                    <div class="stat-box">
+                        <div class="label">Peso Atual</div>
+                        <div class="value" id="dashPeso">-</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="label">IMC</div>
+                        <div class="value" id="dashIMC">-</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="label">Peso Ideal Médio</div>
+                        <div class="value" id="dashIdeal">-</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="label">% Gordura (Est.)</div>
+                        <div class="value" id="dashGordura">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gráfico de Evolução -->
+            <div class="card">
+                <h2>Evolução do Peso</h2>
+                <div class="chart-container">
+                    <canvas id="weightChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Dicas Estratégicas -->
+            <div class="card">
+                <h2>Dicas para Alcançar o Objetivo</h2>
+                <ul class="tips-list" id="dicasContainer">
+                    <li>Insira seus dados e adicione a primeira pesagem para gerar recomendações personalizadas.</li>
+                </ul>
+            </div>
+
+            <!-- Histórico de Dados -->
+            <div class="card">
+                <h2>Histórico de Registros</h2>
+                <div class="history-table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Peso (kg)</th>
+                                <th>Ação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historicoTabela">
+                            <!-- Inserido dinamicamente -->
+                        </tbody>
+                    </table>
+                </div>
+                <button class="secondary" onclick="limparTudo()">Limpar Todo o Histórico</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Inicialização de dados vindos do LocalStorage ou vazios
+    let historicoPesagens = JSON.parse(localStorage.getItem('historicoPesagens')) || [];
+    let chart;
+
+    // Define a data atual no input de nova pesagem por padrão
+    document.getElementById('dataPesagem').valueToDate = new Date();
+    document.getElementById('dataPesagem').value = new Date().toISOString().substring(0, 10);
+
+    // Carregar dados salvos de perfil se existirem
+    if(localStorage.getItem('perfilPeso')) {
+        const perfil = JSON.parse(localStorage.getItem('perfilPeso'));
+        document.getElementById('altura').value = perfil.altura;
+        document.getElementById('idade').value = perfil.idade;
+        document.getElementById('sexo').value = perfil.sexo;
+        document.getElementById('pesoDesejado').value = perfil.pesoDesejado;
+    }
+
+    // Ouvintes para salvar alterações de perfil automaticamente
+    const inputsPerfil = ['altura', 'idade', 'sexo', 'pesoDesejado'];
+    inputsPerfil.forEach(id => {
+        document.getElementById(id).addEventListener('input', atualizarPainel);
+    });
+
+    // Inicializa o sistema ao carregar a página
+    window.onload = function() {
+        inicializarGrafico();
+        atualizarPainel();
+    };
+
+    function salvarPerfil() {
+        const perfil = {
+            altura: parseFloat(document.getElementById('altura').value),
+            idade: parseInt(document.getElementById('idade').value),
+            sexo: document.getElementById('sexo').value,
+            pesoDesejado: parseFloat(document.getElementById('pesoDesejado').value)
+        };
+        localStorage.setItem('perfilPeso', JSON.stringify(perfil));
+        return perfil;
+    }
+
+    function adicionarPesagem() {
+        const pesoInput = document.getElementById('novoPeso');
+        const dataInput = document.getElementById('dataPesagem');
+
+        const peso = parseFloat(pesoInput.value);
+        const data = dataInput.value;
+
+        if (!peso || !data) {
+            alert("Por favor, preencha o peso e selecione a data.");
+            return;
+        }
+
+        // Formata a data para exibição pt-BR simples (DD/MM/AAAA)
+        const partesData = data.split('-');
+        const dataFormatada = `${partesData[2]}/${partesData[1]}/${partesData[0]}`;
+
+        // Adiciona ao histórico e ordena por data cronológica
+        historicoPesagens.push({ dataRaw: data, dataExibicao: dataFormatada, peso: peso });
+        historicoPesagens.sort((a, b) => new Date(a.dataRaw) - new Date(b.dataRaw));
+
+        localStorage.setItem('historicoPesagens', JSON.stringify(historicoPesagens));
+        
+        pesoInput.value = ''; // Limpa campo de entrada
+        atualizarPainel();
+    }
+
+    function deletarRegistro(index) {
+        if(confirm("Tem certeza que deseja apagar este registro?")) {
+            historicoPesagens.splice(index, 1);
+            localStorage.setItem('historicoPesagens', JSON.stringify(historicoPesagens));
+            atualizarPainel();
+        }
+    }
+
+    function limparTudo() {
+        if(confirm("Isso apagará todo o seu histórico de pesagens. Deseja continuar?")) {
+            historicoPesagens = [];
+            localStorage.removeItem('historicoPesagens');
+            atualizarPainel();
+        }
+    }
+
+    function calcularPesoIdeal(alturaMetros, sexo) {
+        // Fórmula simplificada de Devine (peso ideal baseado na altura)
+        // Adaptada para cálculo direto aproximado saudável (IMC 22)
+        return Math.round((21.7 * (alturaMetros * alturaMetros)) * 10) / 10;
+    }
+
+    function calcularPercentualGordura(imc, idade, sexo) {
+        // Fórmula de Deurenberg para estimativa de gordura corporal baseada no IMC
+        const fatorSexo = sexo === 'M' ? 1 : 0;
+        const fatPercent = (1.20 * imc) + (0.23 * idade) - (10.8 * fatorSexo) - 5.4;
+        return Math.max(3, Math.min(50, Math.round(fatPercent * 10) / 10)); // Limita valores extremos de erro matemático
+    }
+
+    function atualizarPainel() {
+        const perfil = salvarPerfil();
+        const alturaMetros = perfil.altura / 100;
+        
+        let pesoAtual = 0;
+        if (historicoPesagens.length > 0) {
+            pesoAtual = historicoPesagens[historicoPesagens.length - 1].peso;
+            document.getElementById('dashPeso').innerText = pesoAtual + " kg";
+        } else {
+            document.getElementById('dashPeso').innerText = "-";
+        }
+
+        // Se houver peso registrado, calcula as métricas base
+        if (pesoAtual && alturaMetros > 0) {
+            const imc = Math.round((pesoAtual / (alturaMetros * alturaMetros)) * 10) / 10;
+            document.getElementById('dashIMC').innerText = imc;
+            
+            const pesoIdeal = calcularPesoIdeal(alturaMetros, perfil.sexo);
+            document.getElementById('dashIdeal').innerText = pesoIdeal + " kg";
+            
+            const porcGordura = calcularPercentualGordura(imc, perfil.idade, perfil.sexo);
+            document.getElementById('dashGordura').innerText = porcGordura + "%";
+
+            gerarDicas(imc, pesoAtual, perfil.pesoDesejado);
+        } else {
+            document.getElementById('dashIMC').innerText = "-";
+            document.getElementById('dashIdeal').innerText = "-";
+            document.getElementById('dashGordura').innerText = "-";
+        }
+
+        atualizarTabela();
+        atualizarGraficoDados();
+    }
+
+    function atualizarTabela() {
+        const tbody = document.getElementById('historicoTabela');
+        tbody.innerHTML = '';
+
+        // Mostra os registros de trás para frente para exibir o mais recente no topo da tabela
+        for (let i = historicoPesagens.length - 1; i >= 0; i--) {
+            const registro = historicoPesagens[i];
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${registro.dataExibicao}</td>
+                <td>${registro.peso} kg</td>
+                <td><button class="delete-btn" onclick="deletarRegistro(${i})">Excluir</button></td>
+            `;
+            tbody.appendChild(tr);
+        }
+    }
+
+    function gerarDicas(imc, pesoAtual, pesoDesejado) {
+        const container = document.getElementById('dicasContainer');
+        container.innerHTML = '';
+
+        let dicas = [];
+
+        // Dica baseada no IMC
+        if (imc < 18.5) {
+            dicas.push("Seu IMC indica que você está abaixo do peso ideal. Foque em uma dieta hipercalórica saudável rica em proteínas de qualidade e carboidratos complexos.");
+            dicas.push("Considere treinos de força (musculação) para ganhar massa muscular saudável, em vez de focar apenas em ganho de gordura.");
+        } else if (imc >= 18.5 && imc < 25) {
+            dicas.push("Ótimo trabalho! Seu IMC está na faixa de peso saudável. Foque em manter seus hábitos, priorizando densidade de nutrientes e atividade física regular.");
+        } else {
+            dicas.push("Seu IMC sugere que você está acima da faixa ideal. Foque em um déficit calórico leve e sustentável (gastar mais energia do que consome) sem restrições extremas.");
+            dicas.push("Priorize o consumo de fibras (vegetais, legumes) e proteínas nas refeições, pois aumentam muito a saciedade ao longo do dia.");
+        }
+
+        // Dica baseada na tendência com o peso desejado
+        if(pesoDesejado) {
+            const diferenca = Math.abs(pesoAtual - pesoDesejado);
+            if (pesoAtual > pesoDesejado) {
+                dicas.push(`Você está a <strong>${diferenca.toFixed(1)} kg</strong> do seu peso alvo. Adicione exercícios aeróbicos cardiovasculares à sua rotina pelo menos 3 vezes por semana para acelerar o gasto calórico.`);
+            } else if (pesoAtual < pesoDesejado && imc < 18.5) {
+                dicas.push(`Faltam <strong>${diferenca.toFixed(1)} kg</strong> para seu peso desejado. Evite pular refeições e distribua os macronutrientes de forma balanceada ao longo do dia.`);
+            }
+        }
+
+        // Dicas universais de consistência
+        dicas.push("Beba pelo menos 35ml de água por quilo do seu corpo diariamente. Muitas vezes a fome é apenas desidratação.");
+        dicas.push("Evite se pesar em horários muito diferentes. O peso ideal de acompanhamento deve ser tirado de manhã, em jejum, após ir ao banheiro.");
+
+        dicas.forEach(dica => {
+            const li = document.createElement('li');
+            li.innerHTML = dica;
+            container.appendChild(li);
+        });
+    }
+
+    function inicializarGrafico() {
+        const ctx = document.getElementById('weightChart').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Meu Peso (kg)',
+                    data: [],
+                    borderColor: '#4f46e5',
+                    backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.2,
+                    pointBackgroundColor: '#4f46e5'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        title: { display: true, text: 'Quilos (kg)' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Histórico de Pesagens' }
+                    }
+                }
+            }
+        });
+    }
+
+    function atualizarGraficoDados() {
+        if (!chart) return;
+
+        const labels = historicoPesagens.map(r => r.dataExibicao);
+        const pesos = historicoPesagens.map(r => r.peso);
+
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = pesos;
+        chart.update();
+    }
+</script>
+
+</body>
+</html>
